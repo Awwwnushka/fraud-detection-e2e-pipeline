@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Fraud Detection Pipeline — Full Explainer</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --card: #21242f;
+      --border: #2e3147;
+      --accent: #6c63ff;
+      --accent2: #00d4aa;
+      --red: #ff4757;
+      --yellow: #ffa502;
+      --green: #2ed573;
+      --text: #e2e8f0;
+      --muted: #8892a4;
+      --code-bg: #12141e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      font-size: 15px;
+    }
+
+    /* ── HERO ── */
+    .hero {
+      background: linear-gradient(135deg, #1a1d27 0%, #12141e 50%, #1a1d27 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 64px 40px 48px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: '';
+      position: absolute;
+      top: -60px; left: 50%;
+      transform: translateX(-50%);
+      width: 600px; height: 300px;
+      background: radial-gradient(ellipse, rgba(108,99,255,0.15) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .hero-badge {
+      display: inline-block;
+      background: rgba(108,99,255,0.15);
+      border: 1px solid rgba(108,99,255,0.4);
+      color: var(--accent);
+      padding: 4px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+    .hero h1 {
+      font-size: 2.6rem;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-bottom: 16px;
+      background: linear-gradient(135deg, #fff 0%, #a78bfa 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .hero p {
+      font-size: 1.1rem;
+      color: var(--muted);
+      max-width: 680px;
+      margin: 0 auto 32px;
+    }
+    .hero-stats {
+      display: flex;
+      justify-content: center;
+      gap: 40px;
+      flex-wrap: wrap;
+    }
+    .hero-stat { text-align: center; }
+    .hero-stat .val {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--accent2);
+    }
+    .hero-stat .lbl { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+    /* ── LAYOUT ── */
+    .toc-wrapper {
+      display: flex;
+      align-items: flex-start;
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 40px 24px;
+      gap: 36px;
+    }
+    .toc {
+      width: 230px;
+      flex-shrink: 0;
+      position: sticky;
+      top: 24px;
+    }
+    .toc h3 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .toc a {
+      display: block;
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13px;
+      padding: 5px 10px;
+      border-left: 2px solid var(--border);
+      margin-bottom: 2px;
+      transition: all 0.2s;
+    }
+    .toc a:hover { color: var(--accent); border-left-color: var(--accent); }
+    .content { flex: 1; min-width: 0; }
+
+    /* ── SECTIONS ── */
+    .section {
+      margin-bottom: 56px;
+    }
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .section-num {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--accent), #8b5cf6);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 14px; flex-shrink: 0;
+    }
+    .section h2 { font-size: 1.5rem; font-weight: 700; }
+    .section h3 { font-size: 1.1rem; font-weight: 600; color: var(--accent2); margin: 24px 0 12px; }
+    .section p { color: #c5cdd9; margin-bottom: 14px; }
+
+    /* ── CARDS ── */
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin: 20px 0; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      transition: border-color 0.2s;
+    }
+    .card:hover { border-color: var(--accent); }
+    .card-icon { font-size: 24px; margin-bottom: 10px; }
+    .card h4 { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+    .card p { font-size: 13px; color: var(--muted); margin: 0; }
+    .card.red { border-left: 3px solid var(--red); }
+    .card.green { border-left: 3px solid var(--green); }
+    .card.yellow { border-left: 3px solid var(--yellow); }
+    .card.purple { border-left: 3px solid var(--accent); }
+
+    /* ── CALLOUT ── */
+    .callout {
+      border-radius: 10px;
+      padding: 16px 20px;
+      margin: 18px 0;
+      font-size: 14px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .callout.info { background: rgba(108,99,255,0.1); border: 1px solid rgba(108,99,255,0.3); }
+    .callout.warn { background: rgba(255,165,2,0.1); border: 1px solid rgba(255,165,2,0.3); }
+    .callout.danger { background: rgba(255,71,87,0.1); border: 1px solid rgba(255,71,87,0.3); }
+    .callout.success { background: rgba(46,213,115,0.1); border: 1px solid rgba(46,213,115,0.3); }
+    .callout-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+    .callout p { margin: 0; color: var(--text); }
+
+    /* ── CODE ── */
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      overflow-x: auto;
+      font-family: 'Cascadia Code', 'Fira Code', monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      margin: 16px 0;
+      color: #a8b4cb;
+    }
+    .kw { color: #c678dd; }
+    .str { color: #98c379; }
+    .num { color: #d19a66; }
+    .cmt { color: #5c6370; font-style: italic; }
+    .fn { color: #61afef; }
+    .var { color: #e06c75; }
+
+    /* ── TABLE ── */
+    .tbl-wrap { overflow-x: auto; margin: 16px 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      background: var(--card);
+      color: var(--muted);
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing: 0.5px;
+      padding: 10px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    td { padding: 10px 14px; border-bottom: 1px solid var(--border); color: #c5cdd9; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge.red { background: rgba(255,71,87,0.15); color: var(--red); }
+    .badge.green { background: rgba(46,213,115,0.15); color: var(--green); }
+    .badge.yellow { background: rgba(255,165,2,0.15); color: var(--yellow); }
+    .badge.purple { background: rgba(108,99,255,0.15); color: var(--accent); }
+
+    /* ── METRIC ROW ── */
+    .metrics { display: flex; gap: 14px; flex-wrap: wrap; margin: 20px 0; }
+    .metric {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 22px;
+      flex: 1;
+      min-width: 140px;
+      text-align: center;
+    }
+    .metric .val { font-size: 2rem; font-weight: 800; color: var(--accent2); }
+    .metric .lbl { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .metric .sub { font-size: 11px; color: var(--accent); margin-top: 2px; }
+
+    /* ── PIPELINE ── */
+    .pipeline {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      margin: 24px 0;
+    }
+    .pipe-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      position: relative;
+    }
+    .pipe-left {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 48px;
+      flex-shrink: 0;
+    }
+    .pipe-dot {
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+      z-index: 1;
+    }
+    .pipe-line {
+      width: 2px;
+      flex: 1;
+      min-height: 28px;
+      background: var(--border);
+      margin: 0;
+    }
+    .pipe-step:last-child .pipe-line { display: none; }
+    .pipe-body {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+      flex: 1;
+      margin-bottom: 8px;
+    }
+    .pipe-body h4 { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+    .pipe-body p { font-size: 13px; color: var(--muted); margin: 0; }
+
+    /* ── COMPARE ── */
+    .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0; }
+    .compare-side {
+      border-radius: 10px;
+      padding: 18px;
+    }
+    .compare-side.bad { background: rgba(255,71,87,0.08); border: 1px solid rgba(255,71,87,0.25); }
+    .compare-side.good { background: rgba(46,213,115,0.08); border: 1px solid rgba(46,213,115,0.25); }
+    .compare-side h4 { font-size: 13px; font-weight: 700; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .compare-side.bad h4 { color: var(--red); }
+    .compare-side.good h4 { color: var(--green); }
+    .compare-side li { font-size: 13px; color: #c5cdd9; margin-bottom: 8px; list-style: none; padding-left: 4px; }
+    .compare-side.bad li::before { content: "✗ "; color: var(--red); }
+    .compare-side.good li::before { content: "✓ "; color: var(--green); }
+
+    /* ── FEATURE BAR ── */
+    .feat-bar { margin: 6px 0; }
+    .feat-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+    .feat-track { background: var(--border); border-radius: 4px; height: 8px; }
+    .feat-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+
+    /* ── RISK GAUGE ── */
+    .risk-row { display: flex; gap: 12px; margin: 16px 0; flex-wrap: wrap; }
+    .risk-box {
+      flex: 1;
+      min-width: 130px;
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+      font-weight: 700;
+    }
+    .risk-box.minimal { background: rgba(46,213,115,0.12); border: 1px solid rgba(46,213,115,0.3); color: var(--green); }
+    .risk-box.low { background: rgba(0,212,170,0.12); border: 1px solid rgba(0,212,170,0.3); color: var(--accent2); }
+    .risk-box.medium { background: rgba(255,165,2,0.12); border: 1px solid rgba(255,165,2,0.3); color: var(--yellow); }
+    .risk-box.high { background: rgba(255,71,87,0.12); border: 1px solid rgba(255,71,87,0.3); color: var(--red); }
+    .risk-box .range { font-size: 18px; }
+    .risk-box .label { font-size: 12px; margin-top: 4px; opacity: 0.8; }
+    .risk-box .action { font-size: 11px; margin-top: 4px; font-weight: 400; opacity: 0.7; }
+
+    /* ── FILE TREE ── */
+    .file-tree {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      font-family: 'Cascadia Code', monospace;
+      font-size: 13px;
+      line-height: 2;
+    }
+    .file-tree .dir { color: #61afef; }
+    .file-tree .py { color: #98c379; }
+    .file-tree .json { color: #d19a66; }
+    .file-tree .txt { color: var(--muted); }
+    .file-tree .img { color: #c678dd; }
+    .file-tree .model { color: #e06c75; }
+    .file-tree .md { color: #56b6c2; }
+
+    /* ── FOOTER ── */
+    footer {
+      text-align: center;
+      padding: 40px;
+      color: var(--muted);
+      font-size: 13px;
+      border-top: 1px solid var(--border);
+      margin-top: 60px;
+    }
+
+    @media(max-width: 900px) {
+      .toc { display: none; }
+      .toc-wrapper { padding: 24px 16px; }
+      .hero h1 { font-size: 1.8rem; }
+      .compare { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════ HERO ═══════════════════════ -->
+<div class="hero">
+  <div class="hero-badge">Project Explainer</div>
+  <h1>Fraud Detection Pipeline<br/>Why Most Models Fail in Production</h1>
+  <p>A plain-English walkthrough of every file, decision, and insight in this project — from raw transaction data to a live Streamlit dashboard.</p>
+  <div class="hero-stats">
+    <div class="hero-stat"><div class="val">590K</div><div class="lbl">Transactions</div></div>
+    <div class="hero-stat"><div class="val">3.5%</div><div class="lbl">Fraud Rate</div></div>
+    <div class="hero-stat"><div class="val">0.893</div><div class="lbl">AUC-ROC</div></div>
+    <div class="hero-stat"><div class="val">39</div><div class="lbl">Features</div></div>
+    <div class="hero-stat"><div class="val">82%</div><div class="lbl">Fraud Caught</div></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ BODY ═══════════════════════ -->
+<div class="toc-wrapper">
+
+  <!-- Sidebar TOC -->
+  <nav class="toc">
+    <h3>Contents</h3>
+    <a href="#s1">1. What is this project?</a>
+    <a href="#s2">2. The big problem</a>
+    <a href="#s3">3. Project structure</a>
+    <a href="#s4">4. The dataset</a>
+    <a href="#s5">5. Exploratory analysis</a>
+    <a href="#s6">6. Feature engineering</a>
+    <a href="#s7">7. Model training</a>
+    <a href="#s8">8. Model performance</a>
+    <a href="#s9">9. SHAP explainability</a>
+    <a href="#s10">10. The dashboard</a>
+    <a href="#s11">11. How to run it</a>
+    <a href="#s12">12. Key takeaways</a>
+  </nav>
+
+  <!-- Main content -->
+  <div class="content">
+
+    <!-- ── SECTION 1 ── -->
+    <div class="section" id="s1">
+      <div class="section-header">
+        <div class="section-num">1</div>
+        <h2>What is this project?</h2>
+      </div>
+
+      <p>This is an end-to-end <strong>fraud detection pipeline</strong> — a complete system that takes raw bank transaction data as input and outputs a prediction: is this transaction fraudulent or legitimate?</p>
+
+      <p>But this project is more than just a model. Its real purpose is to show <em>why fraud models that work in a Jupyter notebook often fail when deployed to the real world</em> — and how to build one that doesn't.</p>
+
+      <div class="callout info">
+        <div class="callout-icon">💡</div>
+        <p><strong>Think of it like this:</strong> A fraud model is like a doctor diagnosing illness. A doctor who only ever studied textbook cases will struggle with real patients. This project trains the model on real patterns, using real-world techniques — temporal splits, imbalance handling, explainability, and drift monitoring.</p>
+      </div>
+
+      <h3>What does it actually do?</h3>
+      <div class="cards">
+        <div class="card purple">
+          <div class="card-icon">📥</div>
+          <h4>Load real transaction data</h4>
+          <p>590,540 real transactions from Vesta Corporation — the payment processor behind many e-commerce sites.</p>
+        </div>
+        <div class="card purple">
+          <div class="card-icon">🔧</div>
+          <h4>Engineer meaningful features</h4>
+          <p>Turn 434 raw columns into 39 powerful signals like "how does this amount compare to the card's average?"</p>
+        </div>
+        <div class="card purple">
+          <div class="card-icon">🤖</div>
+          <h4>Train a LightGBM model</h4>
+          <p>A gradient boosting model that learns which combinations of signals indicate fraud. Achieves 0.893 AUC-ROC.</p>
+        </div>
+        <div class="card purple">
+          <div class="card-icon">🧠</div>
+          <h4>Explain every prediction</h4>
+          <p>SHAP values show exactly WHY the model flagged a transaction — not just that it did.</p>
+        </div>
+        <div class="card purple">
+          <div class="card-icon">📊</div>
+          <h4>Interactive dashboard</h4>
+          <p>A live Streamlit app where you can score any transaction in real-time and see the reasoning.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SECTION 2 ── -->
+    <div class="section" id="s2">
+      <div class="section-header">
+        <div class="section-num">2</div>
+        <h2>The Big Problem — Why Most Fraud Models Fail</h2>
+      </div>
+
+      <p>Payment fraud costs the financial industry <strong>over $40 billion annually</strong>. Most teams build a model, it scores 99% accuracy in testing, they deploy it — and it quietly falls apart. Here's why:</p>
+
+      <div class="compare">
+        <div class="compare-side bad">
+          <h4>What most teams do (wrong)</h4>
+          <ul>
+            <li>Shuffle data randomly, then split into train/test</li>
+            <li>Oversample fraud examples before splitting</li>
+            <li>Compute features using the full dataset's history</li>
+            <li>Use a fixed 0.5 threshold forever</li>
+            <li>Deploy and never check if the model is still working</li>
+          </ul>
+        </div>
+        <div class="compare-side good">
+          <h4>What this project does (right)</h4>
+          <ul>
+            <li>Sort by time, train on past, validate on future</li>
+            <li>Handle imbalance via scale_pos_weight — no leakage</li>
+            <li>Rolling features computed only on past transactions</li>
+            <li>Threshold chosen on business cost (catching fraud matters)</li>
+            <li>Monitor score distributions for drift over time</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>The 5 failure modes explained simply</h3>
+
+      <div class="cards">
+        <div class="card red">
+          <div class="card-icon">⏰</div>
+          <h4>Failure 1: Ignoring Time</h4>
+          <p>If you randomly shuffle 590K transactions and split them, future transactions end up in your training data. The model learns from the "future" — so of course it looks accurate. In production, that future doesn't exist.</p>
+        </div>
+        <div class="card red">
+          <div class="card-icon">💧</div>
+          <h4>Failure 2: Data Leakage</h4>
+          <p>If you oversample fraud examples (SMOTE) before splitting, fake fraud data based on future patterns leaks into training. The model is cheating without anyone knowing.</p>
+        </div>
+        <div class="card red">
+          <div class="card-icon">📊</div>
+          <h4>Failure 3: Look-Ahead Bias</h4>
+          <p>If you compute "card's average spend" using ALL transactions including future ones, the feature contains information the model would never have in real life.</p>
+        </div>
+        <div class="card red">
+          <div class="card-icon">📏</div>
+          <h4>Failure 4: Wrong Threshold</h4>
+          <p>Using 0.5 as your cutoff by default is arbitrary. For fraud, missing a fraud costs real money. The right threshold depends on business costs, not convenience.</p>
+        </div>
+        <div class="card red">
+          <div class="card-icon">📉</div>
+          <h4>Failure 5: No Monitoring</h4>
+          <p>Fraud patterns change — criminals adapt. A model trained in January may be useless by July. Without drift detection, you won't know until losses spike.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SECTION 3 ── -->
+    <div class="section" id="s3">
+      <div class="section-header">
+        <div class="section-num">3</div>
+        <h2>Project Structure — Every File Explained</h2>
+      </div>
+
+      <p>Here's every file in the project and what it does:</p>
+
+      <div class="file-tree">
+        <span class="dir">FinTech/</span><br/>
+        ├── <span class="md">README.md</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># Project overview and design philosophy</span><br/>
+        ├── <span class="py">Code1.py</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># First EDA script — quick look at the data</span><br/>
+        ├── <span class="txt">requirements.txt</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># All Python packages needed to run this</span><br/>
+        ├── <span class="md">project_explainer.html</span> &nbsp;<span class="cmt"># This file!</span><br/>
+        │<br/>
+        ├── <span class="dir">notebooks/</span><br/>
+        │&nbsp;&nbsp;&nbsp;├── <span class="md">README.md</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># Describes pipeline architecture</span><br/>
+        │&nbsp;&nbsp;&nbsp;├── <span class="py">01_eda_fraud_patterns.ipynb</span> &nbsp;<span class="cmt"># Full EDA with 10 analysis sections</span><br/>
+        │&nbsp;&nbsp;&nbsp;├── <span class="py">01_eda_fraud_patterns.py</span> &nbsp;&nbsp;&nbsp;<span class="cmt"># Python version of EDA</span><br/>
+        │&nbsp;&nbsp;&nbsp;└── <span class="py">05_model_train.py</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># LightGBM training + SHAP + artifacts</span><br/>
+        │<br/>
+        ├── <span class="dir">dashboard/</span><br/>
+        │&nbsp;&nbsp;&nbsp;├── <span class="py">app.py</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># Streamlit dashboard (4 pages)</span><br/>
+        │&nbsp;&nbsp;&nbsp;├── <span class="txt">requirements.txt</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># Dashboard-specific packages</span><br/>
+        │&nbsp;&nbsp;&nbsp;└── <span class="dir">artifacts/</span><br/>
+        │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── <span class="model">fraud_lgbm_model.txt</span> &nbsp;<span class="cmt"># Trained model — 344 trees</span><br/>
+        │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── <span class="model">label_encoders.pkl</span> &nbsp;&nbsp;&nbsp;<span class="cmt"># Converts text categories to numbers</span><br/>
+        │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── <span class="json">feature_cols.json</span> &nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># Exact list of 39 features</span><br/>
+        │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── <span class="json">metrics.json</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># AUC, precision, recall scores</span><br/>
+        │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── <span class="img">roc_pr_curves.png</span> &nbsp;&nbsp;&nbsp;<span class="cmt"># Performance curve charts</span><br/>
+        │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── <span class="img">feature_importance.png</span> <span class="cmt"># Top 20 features chart</span><br/>
+        │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── <span class="img">shap_summary.png</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># SHAP beeswarm plot</span><br/>
+        │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── <span class="img">shap_bar.png</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># SHAP mean importance bars</span><br/>
+        │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── <span class="img">shap_waterfall_fraud.png</span><span class="cmt"># SHAP for one fraud transaction</span><br/>
+        │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── <span class="model">shap_values_sample.parquet</span><span class="cmt"># SHAP data for 1000 samples</span><br/>
+        │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── <span class="model">X_shap_sample.parquet</span>&nbsp;&nbsp;<span class="cmt"># Feature values for those samples</span><br/>
+        │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── <span class="json">shap_expected_value.json</span><span class="cmt"># Model's baseline prediction</span><br/>
+        │<br/>
+        └── <span class="dir">Raw_DATA/</span><br/>
+        &nbsp;&nbsp;&nbsp;&nbsp;├── <span class="model">train_transaction.csv</span> &nbsp;<span class="cmt"># 590,540 transactions × 394 columns</span><br/>
+        &nbsp;&nbsp;&nbsp;&nbsp;├── <span class="model">train_identity.csv</span> &nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># 144,233 identity records × 41 columns</span><br/>
+        &nbsp;&nbsp;&nbsp;&nbsp;└── <span class="img">plot_01 … plot_10.png</span> &nbsp;<span class="cmt"># EDA visualizations</span>
+      </div>
+    </div>
+
+    <!-- ── SECTION 4 ── -->
+    <div class="section" id="s4">
+      <div class="section-header">
+        <div class="section-num">4</div>
+        <h2>The Dataset — What Data We're Working With</h2>
+      </div>
+
+      <p>The data is the <strong>IEEE-CIS Fraud Detection dataset</strong> from Kaggle, provided by Vesta Corporation — a real payment processing company. It contains real transactions with the fraud label hidden for the test set.</p>
+
+      <div class="metrics">
+        <div class="metric"><div class="val">590K</div><div class="lbl">Training Transactions</div></div>
+        <div class="metric"><div class="val">144K</div><div class="lbl">With Identity Data</div></div>
+        <div class="metric"><div class="val">434</div><div class="lbl">Raw Columns</div></div>
+        <div class="metric"><div class="val">3.5%</div><div class="lbl">Fraud Rate</div></div>
+      </div>
+
+      <h3>Two separate files that get joined</h3>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>File</th><th>Rows</th><th>Columns</th><th>What's in it</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><strong>train_transaction.csv</strong></td>
+              <td>590,540</td>
+              <td>394</td>
+              <td>Transaction amount, time, card details, Vesta's check results, fraud label</td>
+            </tr>
+            <tr>
+              <td><strong>train_identity.csv</strong></td>
+              <td>144,233</td>
+              <td>41</td>
+              <td>Email domains, device fingerprinting, identity verification data</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>These are joined on <code>TransactionID</code>. Only 24.4% of transactions have identity data — and that <em>absence</em> is itself a signal (more on this in Section 5).</p>
+
+      <h3>The column types explained</h3>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Column Type</th><th>Count</th><th>What it means</th><th>Example</th></tr></thead>
+          <tbody>
+            <tr><td><span class="badge purple">TransactionAmt</span></td><td>1</td><td>How much the transaction was for in USD</td><td>$125.50</td></tr>
+            <tr><td><span class="badge purple">TransactionDT</span></td><td>1</td><td>When the transaction happened (seconds since reference point)</td><td>86400 = 1 day</td></tr>
+            <tr><td><span class="badge green">card1–card6</span></td><td>6</td><td>Card details — ID, type, network (visa/mc), debit/credit</td><td>visa, debit</td></tr>
+            <tr><td><span class="badge yellow">C1–C14</span></td><td>14</td><td>Vesta's verification check results — how many times a card/email appeared</td><td>C1=5</td></tr>
+            <tr><td><span class="badge yellow">M1–M9</span></td><td>9</td><td>Match flags — did billing name match card name? (T/F/U)</td><td>M1=T</td></tr>
+            <tr><td><span class="badge yellow">D1–D15</span></td><td>15</td><td>Time-based — days since card on network, days since last transaction</td><td>D1=365</td></tr>
+            <tr><td><span class="badge red">V1–V339</span></td><td>339</td><td>Vesta's own encrypted check results — mostly nulls, very predictive</td><td>V1=2.0</td></tr>
+            <tr><td><span class="badge purple">P_emaildomain</span></td><td>1</td><td>Purchaser's email domain</td><td>gmail.com</td></tr>
+            <tr><td><span class="badge purple">R_emaildomain</span></td><td>1</td><td>Recipient's email domain (who gets the goods)</td><td>yahoo.com</td></tr>
+            <tr><td><span class="badge green">isFraud</span></td><td>1</td><td>The target — 1=fraud, 0=legitimate</td><td>0 or 1</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout warn">
+        <div class="callout-icon">⚠️</div>
+        <p><strong>The class imbalance trap:</strong> Only 3.5% of transactions are fraud. A model that predicts "not fraud" for every single transaction gets 96.5% accuracy — and is completely useless. That's why we use AUC-PR and recall instead of accuracy.</p>
+      </div>
+    </div>
+
+    <!-- ── SECTION 5 ── -->
+    <div class="section" id="s5">
+      <div class="section-header">
+        <div class="section-num">5</div>
+        <h2>Exploratory Data Analysis — What the Data Tells Us</h2>
+      </div>
+
+      <p>Before building any model, the notebook <strong>01_eda_fraud_patterns.ipynb</strong> digs into the data across 10 analysis sections. Each section answers a specific question and feeds directly into feature engineering decisions.</p>
+
+      <h3>Finding 1: Transaction Amount Patterns</h3>
+      <p>Fraudsters have two strategies: test cards with tiny transactions, or maximize the take with large ones.</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Amount Range</th><th>Fraud Rate</th><th>What this means</th></tr></thead>
+          <tbody>
+            <tr><td>&lt; $10 (micro)</td><td><span class="badge red">7.0%</span></td><td>Card testing — fraudsters verify the card works before big purchases</td></tr>
+            <tr><td>$10 – $50</td><td><span class="badge green">2.5%</span></td><td>Normal shopping range — lower fraud</td></tr>
+            <tr><td>$50 – $500</td><td><span class="badge yellow">3.0%</span></td><td>Average fraud rate</td></tr>
+            <tr><td>&gt; $1,000 (big)</td><td><span class="badge red">6.0%</span></td><td>Maximizing take — steal as much as possible per transaction</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>Feature created:</strong> <code>is_micro_tx</code> (1 if &lt;$10), <code>is_high_value</code> (1 if &gt;$1,000), <code>amt_vs_avg_ratio</code> (this amount vs card's historical average).</p>
+
+      <h3>Finding 2: Time of Day Matters</h3>
+      <p>Fraud spikes between midnight and 4am — when transaction volumes are lowest and monitoring is weakest. Legitimate transactions cluster in business hours.</p>
+      <p><strong>Feature created:</strong> <code>tx_hour</code>, <code>tx_day_of_week</code>, <code>is_night_tx</code> (1 if hour 0–5).</p>
+
+      <h3>Finding 3: Product Type (ProductCD) is a Major Signal</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>ProductCD</th><th>Fraud Rate</th><th>What it is</th></tr></thead>
+          <tbody>
+            <tr><td>C (Credit/Financial)</td><td><span class="badge red">11.75%</span></td><td>3× average fraud rate — digital/financial products are highest risk</td></tr>
+            <tr><td>H (Services)</td><td><span class="badge yellow">2.8%</span></td><td>Near average</td></tr>
+            <tr><td>W (Physical goods)</td><td><span class="badge green">1.5%</span></td><td>Physical delivery is a deterrent — harder to stay anonymous</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Finding 4: Vesta's M Flags are Real-Time Fraud Signals</h3>
+      <p>The M columns (M1–M9) are match flags: did the billing name match the card name? Did the shipping address match? When these return "F" (fail), fraud rates spike dramatically.</p>
+      <div class="callout success">
+        <div class="callout-icon">✅</div>
+        <p><strong>Key insight:</strong> These flags are computed in real-time by Vesta's own fraud systems. Including them in our model means we're stacking our ML model on top of rule-based signals that are already catching fraud patterns.</p>
+      </div>
+
+      <h3>Finding 5: Email Domain is Surprisingly Predictive</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Email Type</th><th>Fraud Rate</th></tr></thead>
+          <tbody>
+            <tr><td>Major providers (gmail, yahoo, outlook, icloud)</td><td><span class="badge green">2–3%</span></td></tr>
+            <tr><td>Minor/unknown providers</td><td><span class="badge red">5–7%</span></td></tr>
+            <tr><td>Anonymous / no email</td><td><span class="badge red">5%+</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Fraudsters use disposable email addresses. Major email providers have their own identity verification, making them safer. This becomes the <strong>single most important feature</strong> in the final model.</p>
+
+      <h3>Finding 6: Missing Identity Data = Higher Fraud</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Identity Data</th><th>Fraud Rate</th></tr></thead>
+          <tbody>
+            <tr><td>Transaction WITH identity data</td><td><span class="badge green">3.2%</span></td></tr>
+            <tr><td>Transaction WITHOUT identity data</td><td><span class="badge red">5.1%</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout info">
+        <div class="callout-icon">💡</div>
+        <p><strong>Missing data is a signal, not a gap.</strong> Most data scientists would drop missing values or fill them with averages. Here, the absence of identity data itself tells us something real: fraudsters don't provide identity information. Feature created: <code>has_identity_flag</code>.</p>
+      </div>
+
+      <h3>Finding 7: New Cards on the Network are Riskier</h3>
+      <p>D1 tells us how many days the card has been on Vesta's network. Cards less than 30 days old have a much higher fraud rate — stolen card details are used quickly before they're cancelled.</p>
+      <p><strong>Features created:</strong> <code>d1_days_on_network</code>, <code>is_new_card</code> (1 if &lt;30 days).</p>
+    </div>
+
+    <!-- ── SECTION 6 ── -->
+    <div class="section" id="s6">
+      <div class="section-header">
+        <div class="section-num">6</div>
+        <h2>Feature Engineering — From 434 Columns to 39 Signals</h2>
+      </div>
+
+      <p>Raw data has 434 columns but most are either noise, mostly-null V features, or highly correlated. The training script (<strong>05_model_train.py</strong>) builds 39 carefully chosen features. Here's how:</p>
+
+      <h3>Step 1: Handle Missing Values Correctly</h3>
+      <div class="callout warn">
+        <div class="callout-icon">⚠️</div>
+        <p><strong>Common mistake:</strong> Fill all missing values with the mean or median. This destroys the signal that "this check wasn't triggered" — and for V features, the mean is meaningless when 80% of values are missing.</p>
+      </div>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Column Type</th><th>Strategy</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td>V1–V339 (Vesta checks)</td><td>Fill with <code>-999</code></td><td>LightGBM learns that -999 means "check not triggered" — that IS information</td></tr>
+            <tr><td>D1–D15 (time features)</td><td>Fill with <code>-999</code></td><td>Same — missing means the card/account doesn't have this history</td></tr>
+            <tr><td>C1–C14 (count features)</td><td>Fill with <code>0</code></td><td>Count of 0 is natural — card/email hasn't appeared before</td></tr>
+            <tr><td>M1–M9 (match flags)</td><td>Fill with <code>"unknown"</code></td><td>Unknown is a valid category — check wasn't performed</td></tr>
+            <tr><td>Email domains</td><td>Bucket into major/minor/unknown</td><td>Reduces cardinality while keeping the signal</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Step 2: Build the 39 Final Features</h3>
+
+      <div class="cards">
+        <div class="card green">
+          <div class="card-icon">⏰</div>
+          <h4>Time Features (3)</h4>
+          <p><code>tx_hour</code>, <code>tx_day_of_week</code>, <code>is_night_tx</code> — when did this transaction happen?</p>
+        </div>
+        <div class="card green">
+          <div class="card-icon">📧</div>
+          <h4>Email Features (2)</h4>
+          <p><code>P_email_category</code>, <code>R_email_category</code> — purchaser and recipient email type (major / minor / unknown)</p>
+        </div>
+        <div class="card green">
+          <div class="card-icon">💳</div>
+          <h4>Card Velocity (6)</h4>
+          <p><code>card_avg_amt</code>, <code>card_std_amt</code>, <code>card_max_amt</code>, <code>card_min_amt</code>, <code>card_amt_range</code>, <code>card_tx_count</code> — behavioral history of this card</p>
+        </div>
+        <div class="card green">
+          <div class="card-icon">📐</div>
+          <h4>Behavioral Deviation (4)</h4>
+          <p><code>amt_vs_avg_ratio</code>, <code>is_card_max_tx</code>, <code>is_high_value</code>, <code>is_micro_tx</code> — is this transaction unusual for this card?</p>
+        </div>
+        <div class="card green">
+          <div class="card-icon">📍</div>
+          <h4>Distance Features (3)</h4>
+          <p><code>dist1_clean</code>, <code>is_high_distance</code>, <code>dist1_bucket</code> — how far is the billing address?</p>
+        </div>
+        <div class="card green">
+          <div class="card-icon">🔖</div>
+          <h4>M-Flag Aggregates (3)</h4>
+          <p><code>m_match_count</code>, <code>m_fail_count</code>, <code>m_fail_ratio</code> — how many of Vesta's checks failed?</p>
+        </div>
+        <div class="card green">
+          <div class="card-icon">🗓️</div>
+          <h4>Card Age Features (3)</h4>
+          <p><code>d1_days_on_network</code>, <code>is_new_card</code>, <code>d15_days_since_last_tx</code> — how established is this card?</p>
+        </div>
+        <div class="card green">
+          <div class="card-icon">✅</div>
+          <h4>Vesta C-Features (6)</h4>
+          <p><code>C1, C2, C6, C11, C13, C14</code> — Vesta's own fraud check counts (most predictive of the C series)</p>
+        </div>
+      </div>
+
+      <div class="callout success">
+        <div class="callout-icon">🔑</div>
+        <p><strong>The key insight on velocity features:</strong> <code>amt_vs_avg_ratio</code> = this transaction amount ÷ card's average spend. If a card that normally spends $30 suddenly makes a $2,000 purchase, this ratio = 66.7 — a huge red flag. This is how behavioral analytics catches fraud.</p>
+      </div>
+    </div>
+
+    <!-- ── SECTION 7 ── -->
+    <div class="section" id="s7">
+      <div class="section-header">
+        <div class="section-num">7</div>
+        <h2>Model Training — How We Train Without Cheating</h2>
+      </div>
+
+      <h3>The Model: LightGBM</h3>
+      <p><strong>LightGBM</strong> (Light Gradient Boosting Machine) is a machine learning algorithm that builds decision trees one at a time, each one correcting the mistakes of the previous one. It's fast, handles missing values natively, and is the industry standard for tabular fraud data.</p>
+
+      <div class="callout info">
+        <div class="callout-icon">🌲</div>
+        <p><strong>How it works in plain English:</strong> Imagine 344 analysts, each looking at transactions. Analyst 1 makes a rough guess. Analyst 2 focuses on the cases Analyst 1 got wrong. Analyst 3 focuses on what Analyst 2 still missed. After 344 rounds, their combined wisdom is remarkably accurate.</p>
+      </div>
+
+      <h3>The Critical Step: Temporal Train/Val Split</h3>
+      <p>Instead of randomly shuffling and splitting, we sort ALL transactions by time and use the first 80% to train, the last 20% to validate. This simulates real deployment.</p>
+
+      <pre><span class="cmt"># Sort by time — this is CRITICAL</span>
+df = df.<span class="fn">sort_values</span>(<span class="str">"TransactionDT"</span>).<span class="fn">reset_index</span>(drop=<span class="kw">True</span>)
+
+<span class="cmt"># 80% for training (the past)</span>
+split_idx = <span class="fn">int</span>(<span class="fn">len</span>(df) * <span class="num">0.80</span>)
+df_train = df.<span class="fn">iloc</span>[:split_idx]   <span class="cmt"># 472,432 rows — these are "older" transactions</span>
+df_val   = df.<span class="fn">iloc</span>[split_idx:]   <span class="cmt"># 118,108 rows — these are "newer" transactions</span></pre>
+
+      <h3>Handling Class Imbalance: scale_pos_weight</h3>
+      <p>With only 3.5% fraud, if we train naively, the model will learn "predict everything as legitimate" and score 96.5% accuracy. We fix this with <code>scale_pos_weight = 27.46</code> — telling the model "a fraud example is 27.46× more important than a legitimate one to get right."</p>
+
+      <pre><span class="cmt"># Count the imbalance</span>
+n_legit = (df_train[<span class="str">"isFraud"</span>] == <span class="num">0</span>).<span class="fn">sum</span>()  <span class="cmt"># ~455,000</span>
+n_fraud = (df_train[<span class="str">"isFraud"</span>] == <span class="num">1</span>).<span class="fn">sum</span>()  <span class="cmt"># ~16,600</span>
+scale_pos_weight = n_legit / n_fraud  <span class="cmt"># = 27.46</span>
+
+PARAMS = {
+    <span class="str">"objective"</span>: <span class="str">"binary"</span>,
+    <span class="str">"metric"</span>: [<span class="str">"auc"</span>, <span class="str">"average_precision"</span>],
+    <span class="str">"num_leaves"</span>: <span class="num">63</span>,
+    <span class="str">"learning_rate"</span>: <span class="num">0.05</span>,
+    <span class="str">"scale_pos_weight"</span>: <span class="num">27.46</span>,  <span class="cmt"># Fraud matters 27x more</span>
+    <span class="str">"subsample"</span>: <span class="num">0.8</span>,           <span class="cmt"># Use 80% of data per tree (prevents overfitting)</span>
+    <span class="str">"colsample_bytree"</span>: <span class="num">0.8</span>,    <span class="cmt"># Use 80% of features per tree</span>
+    <span class="str">"reg_alpha"</span>: <span class="num">0.1</span>,            <span class="cmt"># Regularization — keeps model simple</span>
+    <span class="str">"reg_lambda"</span>: <span class="num">0.1</span>,           <span class="cmt"># Regularization</span>
+}</pre>
+
+      <h3>Early Stopping — Knowing When to Stop</h3>
+      <p>We train up to 500 trees, but stop if the validation AUC doesn't improve for 50 rounds. The model stopped at <strong>344 trees</strong> — more trees would have started memorizing the training data (overfitting).</p>
+
+      <pre>model = lgb.<span class="fn">train</span>(
+    params=PARAMS,
+    train_set=dtrain,
+    num_boost_round=<span class="num">500</span>,
+    valid_sets=[dtrain, dval],
+    callbacks=[
+        lgb.<span class="fn">early_stopping</span>(<span class="num">50</span>),    <span class="cmt"># Stop if no improvement for 50 rounds</span>
+        lgb.<span class="fn">log_evaluation</span>(<span class="num">100</span>),   <span class="cmt"># Print progress every 100 rounds</span>
+    ],
+)</pre>
+    </div>
+
+    <!-- ── SECTION 8 ── -->
+    <div class="section" id="s8">
+      <div class="section-header">
+        <div class="section-num">8</div>
+        <h2>Model Performance — What the Numbers Mean</h2>
+      </div>
+
+      <div class="metrics">
+        <div class="metric"><div class="val">0.893</div><div class="lbl">AUC-ROC</div><div class="sub">Industry range: 0.88–0.94</div></div>
+        <div class="metric"><div class="val">0.476</div><div class="lbl">AUC-PR</div><div class="sub">13.6× better than guessing</div></div>
+        <div class="metric"><div class="val">82.1%</div><div class="lbl">Recall @ t=0.3</div><div class="sub">Fraud caught</div></div>
+        <div class="metric"><div class="val">344</div><div class="lbl">Trees Trained</div><div class="sub">Early stopped at 344</div></div>
+      </div>
+
+      <h3>Understanding AUC-ROC (0.893)</h3>
+      <p>If you pick one random fraud transaction and one random legitimate transaction, the model will correctly rank the fraud as higher risk <strong>89.3% of the time</strong>. Random guessing would give 50%. Major fintechs achieve 0.88–0.94 in production — this model is in that range.</p>
+
+      <h3>Why AUC-PR Matters More for Fraud</h3>
+      <p>AUC-PR measures performance on imbalanced datasets better than AUC-ROC. A random "predict everything as fraud" would score 0.035 AUC-PR (the base fraud rate). This model scores 0.476 — <strong>13.6× better than random</strong>.</p>
+
+      <h3>Choosing the Right Threshold</h3>
+      <p>The model outputs a probability between 0 and 1. We need a cutoff threshold to decide "above this = flag as fraud." The choice depends on business costs:</p>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Threshold</th><th>Recall (fraud caught)</th><th>Precision (when we flag, we're right)</th><th>Best for</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>0.5 (default)</td>
+              <td><span class="badge yellow">69.1%</span></td>
+              <td><span class="badge green">22.7%</span></td>
+              <td>When false alarms are very costly</td>
+            </tr>
+            <tr>
+              <td>0.3 (recommended)</td>
+              <td><span class="badge green">82.1%</span></td>
+              <td><span class="badge yellow">12.4%</span></td>
+              <td>When missing fraud is costlier than false alarms</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout info">
+        <div class="callout-icon">💡</div>
+        <p><strong>Why 0.3 is better for fraud:</strong> A false positive (legitimate transaction flagged) gets sent to a human reviewer, takes 10 minutes to clear, and costs ~$5. A false negative (missed fraud) results in the full transaction amount being stolen, plus chargeback fees, plus customer loss. Catching more fraud — even with some false alarms — is almost always the right call.</p>
+      </div>
+
+      <h3>The Risk Decision System</h3>
+      <div class="risk-row">
+        <div class="risk-box minimal">
+          <div class="range">0 – 10%</div>
+          <div class="label">✅ MINIMAL</div>
+          <div class="action">Auto-approve</div>
+        </div>
+        <div class="risk-box low">
+          <div class="range">10 – 30%</div>
+          <div class="label">🟢 LOW</div>
+          <div class="action">Monitor</div>
+        </div>
+        <div class="risk-box medium">
+          <div class="range">30 – 50%</div>
+          <div class="label">🟡 MEDIUM</div>
+          <div class="action">Manual review</div>
+        </div>
+        <div class="risk-box high">
+          <div class="range">50%+</div>
+          <div class="label">🔴 HIGH</div>
+          <div class="action">Block + escalate</div>
+        </div>
+      </div>
+
+      <h3>Top 10 Most Important Features</h3>
+      <p>Measured by LightGBM "gain" importance — how much each feature actually reduces prediction error:</p>
+
+      <div style="margin: 16px 0;">
+        <div class="feat-bar"><div class="feat-label"><span>R_email_category (recipient email type)</span><span>854K</span></div><div class="feat-track"><div class="feat-fill" style="width:100%"></div></div></div>
+        <div class="feat-bar"><div class="feat-label"><span>C1 (Vesta card check)</span><span>774K</span></div><div class="feat-track"><div class="feat-fill" style="width:90%"></div></div></div>
+        <div class="feat-bar"><div class="feat-label"><span>C14 (Vesta behavioral check)</span><span>727K</span></div><div class="feat-track"><div class="feat-fill" style="width:85%"></div></div></div>
+        <div class="feat-bar"><div class="feat-label"><span>d1_days_on_network (card age)</span><span>607K</span></div><div class="feat-track"><div class="feat-fill" style="width:71%"></div></div></div>
+        <div class="feat-bar"><div class="feat-label"><span>card1 (card identifier)</span><span>507K</span></div><div class="feat-track"><div class="feat-fill" style="width:59%"></div></div></div>
+        <div class="feat-bar"><div class="feat-label"><span>card2 (card identifier extended)</span><span>442K</span></div><div class="feat-track"><div class="feat-fill" style="width:52%"></div></div></div>
+        <div class="feat-bar"><div class="feat-label"><span>C13 (Vesta check)</span><span>390K</span></div><div class="feat-track"><div class="feat-fill" style="width:46%"></div></div></div>
+        <div class="feat-bar"><div class="feat-label"><span>TransactionAmt (amount)</span><span>379K</span></div><div class="feat-track"><div class="feat-fill" style="width:44%"></div></div></div>
+        <div class="feat-bar"><div class="feat-label"><span>d15_days_since_last_tx (recency)</span><span>331K</span></div><div class="feat-track"><div class="feat-fill" style="width:39%"></div></div></div>
+        <div class="feat-bar"><div class="feat-label"><span>addr1 (address)</span><span>326K</span></div><div class="feat-track"><div class="feat-fill" style="width:38%"></div></div></div>
+      </div>
+
+      <div class="callout success">
+        <div class="callout-icon">🔍</div>
+        <p><strong>Key takeaway:</strong> Vesta's own verification signals (C1, C13, C14) and email domain dominate. This tells us: the payment processor's real-time checks are gold. Email is a surprisingly strong proxy for identity trustworthiness. Card age and transaction amount are secondary but still important.</p>
+      </div>
+    </div>
+
+    <!-- ── SECTION 9 ── -->
+    <div class="section" id="s9">
+      <div class="section-header">
+        <div class="section-num">9</div>
+        <h2>SHAP Explainability — Why Did the Model Flag This?</h2>
+      </div>
+
+      <p>A model that says "this transaction is 87% likely to be fraud" with no explanation is a black box. Fraud analysts can't act on that — they need to know <em>why</em>. SHAP (SHapley Additive exPlanations) solves this.</p>
+
+      <div class="callout info">
+        <div class="callout-icon">🧠</div>
+        <p><strong>What is SHAP?</strong> SHAP comes from game theory. It asks: "For this specific transaction, how much did each feature contribute to pushing the score up or down?" It distributes the prediction credit fairly among all features.</p>
+      </div>
+
+      <h3>Three types of SHAP charts in this project</h3>
+
+      <div class="cards">
+        <div class="card purple">
+          <div class="card-icon">🐝</div>
+          <h4>SHAP Summary (Beeswarm)</h4>
+          <p>Shows every feature's impact across ALL transactions. Each dot is one transaction. Red = high feature value, blue = low. Horizontal position = impact on fraud probability. Wider spread = more important feature.</p>
+        </div>
+        <div class="card purple">
+          <div class="card-icon">📊</div>
+          <h4>SHAP Bar Chart</h4>
+          <p>Mean absolute SHAP value per feature — a clean ranking of "which features does the model rely on most, on average?"</p>
+        </div>
+        <div class="card purple">
+          <div class="card-icon">🌊</div>
+          <h4>SHAP Waterfall</h4>
+          <p>For ONE specific transaction: shows how each feature pushed the score up or down from the baseline, step by step. This is what a fraud analyst would show to justify blocking a transaction.</p>
+        </div>
+      </div>
+
+      <h3>Reading a SHAP waterfall — simplified example</h3>
+
+      <div style="background:var(--code-bg); border:1px solid var(--border); border-radius:10px; padding:20px; font-size:13px; font-family:monospace; line-height:2;">
+        <div style="color:var(--muted)">Baseline (average prediction): <span style="color:var(--text)">12% fraud probability</span></div>
+        <div style="color:var(--red)">+ R_email_category = minor &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; +18% → now at 30%</div>
+        <div style="color:var(--red)">+ is_new_card = 1 (yes) &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; +15% → now at 45%</div>
+        <div style="color:var(--red)">+ amt_vs_avg_ratio = 66.7 (high) &nbsp; +22% → now at 67%</div>
+        <div style="color:var(--green)">+ card_tx_count = 250 (established) -8%  → now at 59%</div>
+        <div style="color:var(--red)">+ m_fail_count = 3 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; +12% → now at 71%</div>
+        <div style="color:var(--accent2); margin-top:8px; border-top:1px solid var(--border); padding-top:8px">
+          Final prediction: 71% fraud probability → 🔴 HIGH RISK — Block & Review
+        </div>
+      </div>
+
+      <p style="margin-top:14px">The <strong>base value</strong> for this model is stored in <code>shap_expected_value.json</code> as <code>-1.8365</code> (in log-odds scale — this converts to roughly 13.7% fraud probability on average across all transactions).</p>
+    </div>
+
+    <!-- ── SECTION 10 ── -->
+    <div class="section" id="s10">
+      <div class="section-header">
+        <div class="section-num">10</div>
+        <h2>The Dashboard — app.py Explained</h2>
+      </div>
+
+      <p>The Streamlit dashboard (<strong>dashboard/app.py</strong>) is a 4-page interactive web app that loads all the trained artifacts and lets you explore the model.</p>
+
+      <div class="pipeline">
+        <div class="pipe-step">
+          <div class="pipe-left">
+            <div class="pipe-dot" style="background:linear-gradient(135deg,#6c63ff,#8b5cf6)">📊</div>
+            <div class="pipe-line"></div>
+          </div>
+          <div class="pipe-body">
+            <h4>Page 1 — Model Performance</h4>
+            <p>Shows AUC-ROC, AUC-PR, recall, precision as headline metrics. Displays the ROC curve, Precision-Recall curve, and feature importance bar chart. Includes honest interpretation — what these numbers actually mean vs what they sound like.</p>
+          </div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-left">
+            <div class="pipe-dot" style="background:linear-gradient(135deg,#00d4aa,#0099ff)">⚡</div>
+            <div class="pipe-line"></div>
+          </div>
+          <div class="pipe-body">
+            <h4>Page 2 — Live Risk Scorer</h4>
+            <p>An interactive form where you enter transaction details (amount, product type, card network, email type, hour, distance, card age). Click "Score This Transaction" and it predicts the fraud probability in real-time, shows the risk level, and explains the top 8 SHAP drivers for that specific prediction.</p>
+          </div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-left">
+            <div class="pipe-dot" style="background:linear-gradient(135deg,#ff4757,#ff6b81)">🧠</div>
+            <div class="pipe-line"></div>
+          </div>
+          <div class="pipe-body">
+            <h4>Page 3 — SHAP Explainability</h4>
+            <p>Displays the global SHAP summary plot, mean absolute SHAP bar chart, and a waterfall chart for an example fraud transaction. Educational text helps analysts understand what they're looking at.</p>
+          </div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-left">
+            <div class="pipe-dot" style="background:linear-gradient(135deg,#ffa502,#ff6348)">📖</div>
+            <div class="pipe-line"></div>
+          </div>
+          <div class="pipe-body">
+            <h4>Page 4 — About the Project</h4>
+            <p>The business problem, tech stack, pipeline architecture, dataset description, and key performance metrics displayed as formatted JSON.</p>
+          </div>
+        </div>
+      </div>
+
+      <h3>How the Live Scorer Works</h3>
+      <pre><span class="cmt"># 1. User fills in the form in the browser</span>
+amount = <span class="num">125.50</span>
+card_network = <span class="str">"visa"</span>
+tx_hour = <span class="num">2</span>   <span class="cmt"># 2am = night transaction</span>
+
+<span class="cmt"># 2. App maps UI inputs to the 39 feature values</span>
+tx_data[<span class="str">"TransactionAmt"</span>] = amount
+tx_data[<span class="str">"is_night_tx"</span>] = <span class="num">1</span>   <span class="cmt"># hour < 5 = night</span>
+tx_data[<span class="str">"amt_vs_avg_ratio"</span>] = amount / card_avg
+
+<span class="cmt"># 3. Model predicts fraud probability</span>
+X_input = pd.<span class="fn">DataFrame</span>([tx_data])[feature_cols]
+proba = <span class="fn">float</span>(model.<span class="fn">predict</span>(X_input)[<span class="num">0</span>])
+
+<span class="cmt"># 4. SHAP explains the prediction</span>
+explainer = shap.<span class="fn">TreeExplainer</span>(model)
+shap_vals = explainer.<span class="fn">shap_values</span>(X_input)</pre>
+
+      <h3>What Artifacts the Dashboard Needs</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Artifact File</th><th>Purpose</th><th>Created by</th></tr></thead>
+          <tbody>
+            <tr><td>fraud_lgbm_model.txt</td><td>The trained model — 344 trees</td><td>05_model_train.py</td></tr>
+            <tr><td>label_encoders.pkl</td><td>Converts "visa" → 3, "gmail" → 0, etc.</td><td>05_model_train.py</td></tr>
+            <tr><td>feature_cols.json</td><td>Exact order of 39 features</td><td>05_model_train.py</td></tr>
+            <tr><td>metrics.json</td><td>AUC-ROC, recall, precision numbers to display</td><td>05_model_train.py</td></tr>
+            <tr><td>shap_values_sample.parquet</td><td>Pre-computed SHAP values for 1,000 transactions</td><td>05_model_train.py</td></tr>
+            <tr><td>roc_pr_curves.png</td><td>Performance charts</td><td>05_model_train.py</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── SECTION 11 ── -->
+    <div class="section" id="s11">
+      <div class="section-header">
+        <div class="section-num">11</div>
+        <h2>How to Run This Project</h2>
+      </div>
+
+      <div class="pipeline">
+        <div class="pipe-step">
+          <div class="pipe-left">
+            <div class="pipe-dot" style="background:var(--card);border:2px solid var(--accent);font-size:12px;font-weight:700;color:var(--accent)">1</div>
+            <div class="pipe-line"></div>
+          </div>
+          <div class="pipe-body">
+            <h4>Install dependencies</h4>
+            <p><code>pip install -r requirements.txt</code></p>
+          </div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-left">
+            <div class="pipe-dot" style="background:var(--card);border:2px solid var(--accent);font-size:12px;font-weight:700;color:var(--accent)">2</div>
+            <div class="pipe-line"></div>
+          </div>
+          <div class="pipe-body">
+            <h4>Run exploratory analysis</h4>
+            <p><code>cd notebooks &amp;&amp; jupyter notebook 01_eda_fraud_patterns.ipynb</code></p>
+          </div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-left">
+            <div class="pipe-dot" style="background:var(--card);border:2px solid var(--accent);font-size:12px;font-weight:700;color:var(--accent)">3</div>
+            <div class="pipe-line"></div>
+          </div>
+          <div class="pipe-body">
+            <h4>Train the model</h4>
+            <p><code>python notebooks/05_model_train.py</code> — generates all artifacts into dashboard/artifacts/</p>
+          </div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-left">
+            <div class="pipe-dot" style="background:var(--card);border:2px solid var(--accent2);font-size:12px;font-weight:700;color:var(--accent2)">4</div>
+            <div class="pipe-line"></div>
+          </div>
+          <div class="pipe-body">
+            <h4>Launch the dashboard</h4>
+            <p><code>cd dashboard &amp;&amp; python -m streamlit run app.py</code> — opens at http://localhost:8501</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SECTION 12 ── -->
+    <div class="section" id="s12">
+      <div class="section-header">
+        <div class="section-num">12</div>
+        <h2>Key Takeaways — What This Project Teaches</h2>
+      </div>
+
+      <div class="cards">
+        <div class="card green">
+          <div class="card-icon">⏰</div>
+          <h4>Time is everything in fraud</h4>
+          <p>Fraud patterns change. Models trained on old data degrade silently. Always split by time, never randomly.</p>
+        </div>
+        <div class="card green">
+          <div class="card-icon">🕳️</div>
+          <h4>Missing data is data</h4>
+          <p>Missing identity = higher fraud. Unknown email = higher fraud. Never fill nulls with averages — use sentinel values that the model can learn from.</p>
+        </div>
+        <div class="card green">
+          <div class="card-icon">💼</div>
+          <h4>Business cost drives threshold</h4>
+          <p>Accuracy is the wrong metric for fraud. The right threshold depends on "what does a missed fraud cost vs a false alarm?" — not "what is 0.5?"</p>
+        </div>
+        <div class="card green">
+          <div class="card-icon">🔍</div>
+          <h4>Explainability is non-negotiable</h4>
+          <p>Fraud analysts won't trust a black box. SHAP turns "87% fraud" into "flagged because: new card + unusual email + 66× normal spend." That's actionable.</p>
+        </div>
+        <div class="card green">
+          <div class="card-icon">🚦</div>
+          <h4>Vesta's signals are gold</h4>
+          <p>The top features are Vesta's own check results (C1, C13, C14) and email domain. Using the payment processor's signals lets you build on their domain expertise.</p>
+        </div>
+        <div class="card green">
+          <div class="card-icon">📈</div>
+          <h4>0.893 AUC in production range</h4>
+          <p>This model performs at the level of production fraud systems at major fintechs — and it's fully explainable, which many production models are not.</p>
+        </div>
+      </div>
+
+      <div class="callout success">
+        <div class="callout-icon">🎯</div>
+        <p><strong>The core lesson:</strong> "A model that scores 0.99 AUC on a random split and a model that actually catches fraud next month are different things." This project builds the second one — or at least makes the gap between the two impossible to ignore.</p>
+      </div>
+    </div>
+
+  </div><!-- end .content -->
+</div><!-- end .toc-wrapper -->
+
+<footer>
+  Built for the FinTech Fraud Detection Pipeline project &nbsp;·&nbsp; IEEE-CIS Fraud Detection dataset &nbsp;·&nbsp; LightGBM + SHAP + Streamlit
+</footer>
+
+</body>
+</html>

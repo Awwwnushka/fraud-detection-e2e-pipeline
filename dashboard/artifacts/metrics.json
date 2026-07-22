@@ -1,0 +1,23 @@
+{
+  "auc_roc": 0.8928,
+  "auc_pr": 0.4758,
+  "threshold_05": {
+    "precision": 0.227,
+    "recall": 0.6905,
+    "f1": 0.3416,
+    "tp": 2806,
+    "fp": 9557,
+    "fn": 1258
+  },
+  "threshold_03": {
+    "precision": 0.1242,
+    "recall": 0.8209,
+    "f1": 0.2157,
+    "tp": 3336,
+    "fp": 23528,
+    "fn": 728
+  },
+  "best_iteration": 344,
+  "n_features": 39,
+  "scale_pos_weight": 27.46
+}
